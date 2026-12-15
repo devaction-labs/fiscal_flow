@@ -136,6 +136,7 @@ defmodule FiscalFlow.Formula.Evaluator do
     end
   end
 
+  @spec missing([term()]) :: no_return()
   defp missing(segments) do
     path = Path.to_string(segments)
     fail(:path_not_found, "Caminho não encontrado no documento: #{path}.", path)
@@ -159,6 +160,10 @@ defmodule FiscalFlow.Formula.Evaluator do
     end
   end
 
-  defp fail(code, message, path \\ nil),
+  @spec fail(atom(), String.t()) :: no_return()
+  defp fail(code, message), do: fail(code, message, nil)
+
+  @spec fail(atom(), String.t(), String.t() | nil) :: no_return()
+  defp fail(code, message, path),
     do: throw({:formula_error, Error.new(code, message, path: path)})
 end
