@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.1.0 - unreleased
+## 0.1.0 - 2026-12-16
 
-In development. First version of the engine:
+First version of the engine:
 
 - `FiscalFlow.validate/2` (all errors, with `node_id`) and `FiscalFlow.run/3`.
 - Triggers and condition groups (`all`/`any`), 11 operators, `[]` paths with `match`.

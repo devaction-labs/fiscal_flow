@@ -1,6 +1,6 @@
 # fiscal_flow
 
-> **0.1.0, in development.** The API may still change. Not published on Hex yet.
+> **0.1.0.** Early version: the API may still change before 1.0.
 
 A pure Elixir engine for **fiscal automations**: it validates and runs tree-shaped flows
 ("if the recipient is in SC, set the operation nature; for each item whose NCM starts with
