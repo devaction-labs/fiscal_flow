@@ -156,7 +156,12 @@ defmodule FiscalFlow.Runner do
     case Path.delete(state.payload, concrete) do
       {:ok, payload, removed?} ->
         before = read_concrete(state.payload, concrete)
-        change = if removed?, do: [%{path: path, before: before, after: nil}], else: []
+
+        change =
+          if removed?,
+            do: [%{path: path, before: before, after: nil, node_id: node["id"], flow: state.flow}],
+            else: []
+
         state = %{state | payload: payload, changes: change ++ state.changes}
         {:ok, trace(state, node["id"], :unset, removed?), :next}
 
@@ -338,7 +343,7 @@ defmodule FiscalFlow.Runner do
     before = read_concrete(state.payload, concrete)
 
     case put(state, concrete, value, node) do
-      {:ok, state} -> {:ok, record(state, concrete, before, value)}
+      {:ok, state} -> {:ok, record(state, concrete, before, value, node)}
       error -> error
     end
   end
@@ -348,7 +353,7 @@ defmodule FiscalFlow.Runner do
     before = read_concrete(state.payload, concrete)
 
     with {:ok, state} <- put(state, concrete, group, node) do
-      {:ok, record_group(state, concrete, before, group)}
+      {:ok, record_group(state, concrete, before, group, node)}
     end
   end
 
@@ -369,30 +374,38 @@ defmodule FiscalFlow.Runner do
   defp put_message(:path_type_conflict, path),
     do: "Não é possível gravar em #{path}: o caminho passa por um valor que não é um objeto."
 
-  defp record(state, concrete, before, value) do
+  defp record(state, concrete, before, value, node) do
     if before === value,
       do: state,
       else: %{
         state
         | changes: [
-            %{path: Path.to_string(concrete), before: before, after: value} | state.changes
+            %{
+              path: Path.to_string(concrete),
+              before: before,
+              after: value,
+              node_id: node["id"],
+              flow: state.flow
+            }
+            | state.changes
           ]
       }
   end
 
   # A tax group is replaced as a whole but reported field by field.
-  defp record_group(state, concrete, before, group) when is_map(before) or is_nil(before) do
+  defp record_group(state, concrete, before, group, node) when is_map(before) or is_nil(before) do
     old = before || %{}
 
     (Map.keys(old) ++ Map.keys(group))
     |> Enum.uniq()
     |> Enum.sort()
     |> Enum.reduce(state, fn key, state ->
-      record(state, concrete ++ [key], Map.get(old, key), Map.get(group, key))
+      record(state, concrete ++ [key], Map.get(old, key), Map.get(group, key), node)
     end)
   end
 
-  defp record_group(state, concrete, before, group), do: record(state, concrete, before, group)
+  defp record_group(state, concrete, before, group, node),
+    do: record(state, concrete, before, group, node)
 
   defp read_concrete(payload, concrete) do
     case Path.read(concrete, %{payload: payload, context: %{}, item_index: nil}) do

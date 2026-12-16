@@ -117,8 +117,14 @@ defmodule FiscalFlow.ScenariosTest do
     assert hd(result.changes) == %{
              path: "operation_nature",
              before: "Venda",
-             after: "Venda de mercadoria adquirida de terceiros para SC"
+             after: "Venda de mercadoria adquirida de terceiros para SC",
+             node_id: "n2",
+             flow: nil
            }
+
+    assert result.changes
+           |> Enum.filter(&String.starts_with?(&1.path, "items."))
+           |> Enum.all?(&(&1.flow == "icms_sc"))
 
     assert Enum.map(result.changes, & &1.path) |> Enum.take(1) == ["operation_nature"]
 

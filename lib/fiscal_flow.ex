@@ -29,7 +29,7 @@ defmodule FiscalFlow do
   `validate/2` also accepts `kind: :subflow` (trigger not required) and `scope: :item` (check
   the definition as one executed by `for_each_item`) to validate a sub-flow on its own.
 
-  `run/3` also takes `:number_output`: how numbers computed by `number` values and formulas
+  `run/3` also takes `:number_output`: how numbers computed by formulas (a literal `number` keeps its JSON type)
   are written to the payload. `:float` (default) writes an integer when the value is whole
   and a float otherwise; `:string` writes `"12.50"`; `:decimal` writes the `Decimal`.
   Values copied with `path` are never converted.

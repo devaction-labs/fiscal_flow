@@ -104,11 +104,11 @@ result.outcome
 #=> :changed
 result.changes
 #=> [
-#=>   %{path: "operation_nature", before: nil, after: "Venda de mercadoria adquirida de terceiros para SC"},
-#=>   %{path: "items.0.icms.cst", before: nil, after: "20"},
-#=>   %{path: "items.0.icms.modBC", before: nil, after: 3},
-#=>   %{path: "items.0.icms.orig", before: nil, after: 0},
-#=>   %{path: "items.0.icms.vBC", before: nil, after: 300}
+#=>   %{path: "operation_nature", before: nil, after: "Venda de mercadoria adquirida de terceiros para SC", node_id: "n2", flow: nil},
+#=>   %{path: "items.0.icms.cst", before: nil, after: "20", node_id: "i2", flow: "icms_sc"},
+#=>   %{path: "items.0.icms.modBC", before: nil, after: 3, node_id: "i2", flow: "icms_sc"},
+#=>   %{path: "items.0.icms.orig", before: nil, after: 0, node_id: "i2", flow: "icms_sc"},
+#=>   %{path: "items.0.icms.vBC", before: nil, after: 300, node_id: "i2", flow: "icms_sc"}
 #=> ]
 ```
 
@@ -133,7 +133,7 @@ error. An execution error (missing path, division by zero, limit exceeded) is
 |---|---|
 | `outcome` | `:skipped` (trigger did not match), `:changed`, `:unchanged` (nothing was written), `:rejected` (`fail` ran) |
 | `payload` | Final payload. The original, untouched, in every outcome but `:changed`. |
-| `changes` | `[%{path, before, after}]` with concrete paths (`items.2.icms.cst`) |
+| `changes` | `[%{path, before, after, node_id, flow}]` with concrete paths (`items.2.icms.cst`); `node_id` is the node that wrote it and `flow` the key of its sub-flow (`nil` for the main definition) |
 | `trace` | `[%{node_id, flow, type, result, item_index}]` in execution order; the trigger is `node_id: "trigger"` |
 | `side_effects` | `[%{type: :webhook \| :email, node_id, item_index, ...}]` with resolved values |
 | `rejection` | `%{node_id, message}` when `:rejected` |
@@ -152,7 +152,7 @@ On `:rejected`, `changes` and `side_effects` are empty: nothing of the run survi
 | `:number_output` | (`run/3`) `:float` (default), `:string` or `:decimal` |
 | `:kind`, `:scope` | (`validate/2`) validate a sub-flow on its own: `kind: :subflow` (no trigger required), `scope: :item` (as run by `for_each_item`) |
 
-`:number_output` decides how numbers computed by `number` values and formulas are written:
+`:number_output` decides how the numbers a **formula** computes are written (a literal `number` keeps its JSON type, see Values):
 `:float` writes an integer when the value is whole (`300`) and a float otherwise (`33.33`);
 `:string` writes `"300.00"` (scale kept); `:decimal` writes the `Decimal`. Values copied with
 `path` are never converted. Float and string both lose nothing a fiscal field needs, but use
@@ -227,6 +227,11 @@ not a list, **both `any` and `all` are `false`**.
 {"path": "recipient.address.state"}
 {"formula": "round(item.unit_price * item.quantity * 0.12, 2)"}
 ```
+
+A `number` literal must be a JSON number or a decimal string, and is written **as it is in the
+definition**: `3` stays the integer `3` (fits an integer field such as `operation_type`), `"300.00"`
+stays the string `"300.00"` (fits a string field of exact decimals), `1.5` stays a float.
+`number_output` only applies to what a formula computes.
 
 A missing path (or `null`) in a `path` value is an execution error.
 

@@ -6,7 +6,8 @@ defmodule FiscalFlow.Result do
       made) or `:rejected` (a `fail` node ran).
     * `payload` - the final payload. In every outcome but `:changed` it is the original,
       untouched.
-    * `changes` - `%{path, before, after}` per write, with the concrete path
+    * `changes` - `%{path, before, after, node_id, flow}` per write (the node that wrote it and
+      the key of its sub-flow, `nil` for the main definition), with the concrete path
       (`"items.2.icms.cst"`). `before` is `nil` when the path did not exist; `after` is `nil`
       after an `unset`. Empty unless `:changed`.
     * `trace` - `%{node_id, flow, type, result, item_index}` in execution order. `flow` is the
@@ -20,7 +21,13 @@ defmodule FiscalFlow.Result do
 
   @type outcome :: :skipped | :changed | :unchanged | :rejected
 
-  @type change :: %{path: String.t(), before: term(), after: term()}
+  @type change :: %{
+          path: String.t(),
+          before: term(),
+          after: term(),
+          node_id: String.t(),
+          flow: String.t() | nil
+        }
 
   @type trace_entry :: %{
           node_id: String.t(),

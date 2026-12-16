@@ -10,3 +10,5 @@ In development. First version of the engine:
 - Hand-written formula language (tokenizer + Pratt parser, Decimal arithmetic, no `eval`).
 - Sub-flows with recursion, depth and node-count checks; execution limits (nodes, time).
 - Tax catalog validation for `set_tax`.
+- Every item of `Result.changes` carries the `node_id` that wrote it and the `flow` key of its sub-flow.
+- A literal `{"number": x}` is written with the JSON type it has in the definition (integer, float or decimal string); `number_output` only applies to formula results.

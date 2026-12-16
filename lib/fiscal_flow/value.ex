@@ -8,8 +8,10 @@ defmodule FiscalFlow.Value do
       {"formula": "round(item.unit_price * item.quantity * 0.12, 2)"}
 
   `text` is written as is. `path` copies whatever is at the path (a missing path is an
-  error). `number` and `formula` produce a Decimal that is written according to the
-  `:number_output` option (see `FiscalFlow.run/3`).
+  error). `number` is written with the JSON type it has in the definition (`3` stays the integer
+  `3`, `"300.00"` stays the string `"300.00"`, `1.5` stays a float), so it can fill an integer
+  or a string field alike. A `formula` that computes a number yields a Decimal, written
+  according to the `:number_output` option (see `FiscalFlow.run/3`).
   """
 
   alias FiscalFlow.{Error, Formula, Number, Path, PathCheck}
@@ -42,8 +44,18 @@ defmodule FiscalFlow.Value do
 
   defp validate_kind("number", content, _ctx, node_id, at) do
     case Number.to_decimal(content) do
-      {:ok, _} ->
+      {:ok, _} when is_integer(content) or is_float(content) or is_binary(content) ->
         []
+
+      {:ok, _} ->
+        [
+          error(
+            :invalid_value,
+            "O número fixo deve ser um número ou um texto decimal.",
+            node_id,
+            at
+          )
+        ]
 
       :error ->
         [error(:invalid_value, "O número fixo deve ser numérico (ex.: 12.50).", node_id, at)]
@@ -80,10 +92,7 @@ defmodule FiscalFlow.Value do
   @spec resolve(map(), map(), :float | :string | :decimal) :: {:ok, term()} | {:error, Error.t()}
   def resolve(%{"text" => text}, _scope, _output), do: {:ok, text}
 
-  def resolve(%{"number" => number}, _scope, output) do
-    {:ok, decimal} = Number.to_decimal(number)
-    {:ok, Number.output(decimal, output)}
-  end
+  def resolve(%{"number" => number}, _scope, _output), do: {:ok, number}
 
   def resolve(%{"path" => path}, scope, _output) do
     {:ok, segments} = Path.parse(path)

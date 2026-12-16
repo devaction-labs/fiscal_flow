@@ -59,8 +59,8 @@ defmodule FiscalFlow.RunnerTest do
       assert result.payload["recipient"]["name"] == "Bia"
 
       assert result.changes == [
-               %{path: "extra.deep.key", before: nil, after: "v"},
-               %{path: "recipient.name", before: "Ana", after: "Bia"}
+               %{path: "extra.deep.key", before: nil, after: "v", node_id: "a", flow: nil},
+               %{path: "recipient.name", before: "Ana", after: "Bia", node_id: "b", flow: nil}
              ]
 
       assert Enum.map(result.trace, & &1.result) == [true, "v", "Bia", nil]
@@ -111,7 +111,10 @@ defmodule FiscalFlow.RunnerTest do
 
       result = run!(def)
 
-      assert result.changes == [%{path: "recipient.name", before: "Ana", after: nil}]
+      assert result.changes == [
+               %{path: "recipient.name", before: "Ana", after: nil, node_id: "u", flow: nil}
+             ]
+
       refute Map.has_key?(result.payload["recipient"], "name")
       assert [true, true, false, nil] = Enum.map(result.trace, & &1.result)
     end
@@ -134,9 +137,34 @@ defmodule FiscalFlow.RunnerTest do
   describe "values and number_output" do
     defp number_flow(value), do: flow([set("a", "out", value), finish()])
 
-    test "float output writes whole numbers as integers" do
-      assert run!(number_flow(%{"number" => "12.50"})).payload["out"] === 12.5
+    test "a literal number keeps the JSON type it has in the definition" do
       assert run!(number_flow(%{"number" => 3})).payload["out"] === 3
+      assert run!(number_flow(%{"number" => 1.5})).payload["out"] === 1.5
+      assert run!(number_flow(%{"number" => "300.00"})).payload["out"] === "300.00"
+
+      assert run!(number_flow(%{"number" => "12.5"}), @payload, number_output: :decimal).payload[
+               "out"
+             ] === "12.5"
+
+      assert run!(number_flow(%{"number" => 3}), @payload, number_output: :string).payload["out"] ===
+               3
+    end
+
+    test "a literal number fills an integer field of the payload" do
+      payload = Map.put(@payload, "identification", %{"operation_type" => 0})
+      def = flow([set("a", "identification.operation_type", %{"number" => 1}), finish()])
+
+      assert run!(def, payload).payload["identification"]["operation_type"] === 1
+    end
+
+    test "a literal number must be a number or a decimal string" do
+      for bad <- ["abc", nil, true, [1], %{"x" => 1}, ""] do
+        assert {:error, [%Error{code: :invalid_value, node_id: "a"}]} =
+                 FiscalFlow.validate(number_flow(%{"number" => bad}), [])
+      end
+    end
+
+    test "float output writes whole formula results as integers" do
       assert run!(number_flow(%{"formula" => "round(10.5 * 2, 2)"})).payload["out"] === 21
 
       assert run!(number_flow(%{"formula" => "round(item_price, 2)"}), %{
@@ -146,7 +174,7 @@ defmodule FiscalFlow.RunnerTest do
     end
 
     test "string output keeps the scale" do
-      assert run!(number_flow(%{"number" => "12.50"}), @payload, number_output: :string).payload[
+      assert run!(number_flow(%{"formula" => "round(12.5, 2)"}), @payload, number_output: :string).payload[
                "out"
              ] == "12.50"
 
@@ -285,8 +313,8 @@ defmodule FiscalFlow.RunnerTest do
         run!(flow([call("e", "for_each_item", "s"), finish()]), @payload, subflows: @item_flow)
 
       assert result.changes == [
-               %{path: "items.0.total", before: nil, after: 21},
-               %{path: "items.0.state", before: nil, after: "SC"}
+               %{path: "items.0.total", before: nil, after: 21, node_id: "t", flow: "s"},
+               %{path: "items.0.state", before: nil, after: "SC", node_id: "d", flow: "s"}
              ]
 
       assert Enum.at(result.payload["items"], 1) == Enum.at(@payload["items"], 1)
@@ -393,12 +421,12 @@ defmodule FiscalFlow.RunnerTest do
              }
 
       assert result.changes == [
-               %{path: "items.0.icms.cst", before: "00", after: "20"},
-               %{path: "items.0.icms.modBC", before: nil, after: 3},
-               %{path: "items.0.icms.note", before: nil, after: "5"},
-               %{path: "items.0.icms.orig", before: nil, after: 0},
-               %{path: "items.0.icms.vBC", before: 1, after: nil},
-               %{path: "items.0.icms.vICMS", before: nil, after: 1.26}
+               %{path: "items.0.icms.cst", before: "00", after: "20", node_id: "t", flow: "s"},
+               %{path: "items.0.icms.modBC", before: nil, after: 3, node_id: "t", flow: "s"},
+               %{path: "items.0.icms.note", before: nil, after: "5", node_id: "t", flow: "s"},
+               %{path: "items.0.icms.orig", before: nil, after: 0, node_id: "t", flow: "s"},
+               %{path: "items.0.icms.vBC", before: 1, after: nil, node_id: "t", flow: "s"},
+               %{path: "items.0.icms.vICMS", before: nil, after: 1.26, node_id: "t", flow: "s"}
              ]
     end
 
