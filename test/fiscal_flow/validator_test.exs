@@ -360,6 +360,61 @@ defmodule FiscalFlow.ValidatorTest do
                )
     end
 
+    test "fields that only go together: groups, optional members and nested groups" do
+      catalog = %{
+        "icms" => %{
+          "20" => %{
+            "fields" => %{
+              "orig" => %{"required" => true, "type" => "integer"},
+              "op_base" => %{"type" => "decimal", "group" => "operation"},
+              "op_rate" => %{"type" => "decimal", "group" => "operation"},
+              "op_note" => %{
+                "type" => "decimal",
+                "group" => "operation",
+                "group_optional" => true
+              },
+              "fcp_base" => %{"type" => "decimal", "group" => "fcp", "requires" => "operation"},
+              "fcp_rate" => %{"type" => "decimal", "group" => "fcp", "requires" => "operation"}
+            }
+          }
+        }
+      }
+
+      check = fn fields ->
+        each()
+        |> FiscalFlow.validate(subflows: tax_subflows(tax(fields)), tax_catalog: catalog)
+        |> case do
+          :ok -> :ok
+          {:error, errors} -> Enum.map(errors, &{&1.code, &1.node_id, &1.message})
+        end
+      end
+
+      n = &%{"number" => &1}
+      base = %{"orig" => n.(0)}
+
+      assert check.(base) == :ok
+      assert check.(Map.merge(base, %{"op_base" => n.(1), "op_rate" => n.(2)})) == :ok
+
+      assert check.(
+               Map.merge(base, %{"op_base" => n.(1), "op_rate" => n.(2), "op_note" => n.(3)})
+             ) ==
+               :ok
+
+      assert [{:tax_group_incomplete, "t", message}] = check.(Map.put(base, "op_base", n.(1)))
+      assert message =~ "operation" and message =~ "op_rate"
+      refute message =~ "op_note"
+
+      operation = %{"op_base" => n.(1), "op_rate" => n.(2)}
+      fcp = %{"fcp_base" => n.(1), "fcp_rate" => n.(2)}
+      assert check.(Map.merge(base, Map.merge(operation, fcp))) == :ok
+
+      assert [{:tax_group_requires, "t", message}] = check.(Map.merge(base, fcp))
+      assert message =~ "fcp" and message =~ "operation"
+
+      assert [{:tax_group_incomplete, _, _}, {:tax_group_requires, _, _}] =
+               check.(Map.put(base, "fcp_base", n.(1)))
+    end
+
     test "unknown tax, code, and bad code keys" do
       opts = fn node ->
         codes(FiscalFlow.validate(each(), subflows: tax_subflows(node), tax_catalog: @catalog))

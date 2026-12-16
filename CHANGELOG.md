@@ -12,3 +12,4 @@ In development. First version of the engine:
 - Tax catalog validation for `set_tax`.
 - Every item of `Result.changes` carries the `node_id` that wrote it and the `flow` key of its sub-flow.
 - A literal `{"number": x}` is written with the JSON type it has in the definition (integer, float or decimal string); `number_output` only applies to formula results.
+- Tax catalog groups: fields with the same `group` are all-or-nothing (`group_optional` exempts a member), and `requires` ties a nested group to its parent (`:tax_group_incomplete`, `:tax_group_requires`).

@@ -194,6 +194,12 @@ are rejected as ambiguous. `item.` and `document.` outside one are errors. Sub-f
 other sub-flows from inside a `for_each_item` sub-flow. Recursion (direct or indirect), unknown
 keys and depth beyond `max_depth` are validation errors.
 
+Fields of the catalog that are only valid together carry `"group"` (and `"group_optional": true`
+for a member that is optional inside its group, and `"requires"` for a nested group that needs
+its parent). Naming any field of a group requires the others (`:tax_group_incomplete`), and
+naming a nested group without its parent is `:tax_group_requires`. This is checked by `validate/2`;
+it depends only on the keys of `fields`.
+
 `set_tax` replaces the whole tax group and reports a change per field
 (`items.0.icms.vBC`). It does not recalculate totals.
 
